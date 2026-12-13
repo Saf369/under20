@@ -9,9 +9,22 @@ import {
   Terminal,
   FlaskConical,
   Trophy,
+  PartyPopper,
+  GitBranch,
+  ExternalLink,
+  Settings,
 } from 'lucide-react';
 import type { Problem, RunSummary, TestCase } from '../types/problem';
 import { formatInputDisplay, formatValue } from '../runner/comparator';
+
+export interface GitHubSyncStatus {
+  state: 'idle' | 'saving' | 'saved' | 'error';
+  pushedToGithub?: boolean;
+  filePath?: string;
+  githubUrl?: string;
+  needsAuth?: boolean;
+  message?: string;
+}
 
 interface DiagnosticsPaneProps {
   problem: Problem;
@@ -19,8 +32,11 @@ interface DiagnosticsPaneProps {
   isRunning: boolean;
   customCases: TestCase[];
   solveTimeSeconds: number | null;
+  githubSync: GitHubSyncStatus;
   onAddCustomCase: (tc: TestCase) => void;
   onRemoveCustomCase: (id: string) => void;
+  onRetryGithubSave: () => void;
+  onOpenGithubSettings: () => void;
 }
 
 export const DiagnosticsPane: React.FC<DiagnosticsPaneProps> = ({
@@ -29,8 +45,11 @@ export const DiagnosticsPane: React.FC<DiagnosticsPaneProps> = ({
   isRunning,
   customCases,
   solveTimeSeconds,
+  githubSync,
   onAddCustomCase,
   onRemoveCustomCase,
+  onRetryGithubSave,
+  onOpenGithubSettings,
 }) => {
   const [activeTab, setActiveTab] = useState<'results' | 'cases'>('results');
   const [selectedIndex, setSelectedIndex] = useState(0);
@@ -192,13 +211,19 @@ export const DiagnosticsPane: React.FC<DiagnosticsPaneProps> = ({
               >
                 <div className="verdict-title-row">
                   {summary.allPassed ? (
-                    <CheckCircle2 size={18} aria-hidden="true" />
+                    summary.mode === 'submit' ? (
+                      <PartyPopper size={20} aria-hidden="true" />
+                    ) : (
+                      <CheckCircle2 size={18} aria-hidden="true" />
+                    )
                   ) : (
                     <XCircle size={18} aria-hidden="true" />
                   )}
                   <strong>
                     {summary.allPassed
-                      ? `ACCEPTED — All ${summary.totalCount} test cases passed`
+                      ? summary.mode === 'submit'
+                        ? `Hurray! ACCEPTED — All ${summary.totalCount} test cases passed!`
+                        : `ACCEPTED — All ${summary.totalCount} sample test cases passed`
                       : `FAILED — ${summary.failedCount} of ${summary.totalCount} test cases failed`}
                   </strong>
                   <span className="verdict-runtime">({summary.totalRuntimeMs} ms)</span>
@@ -209,9 +234,55 @@ export const DiagnosticsPane: React.FC<DiagnosticsPaneProps> = ({
                     <Trophy size={14} aria-hidden="true" />
                     <span>
                       {solveTimeSeconds <= 20 * 60
-                        ? `Solved Under 20 Minutes! (${Math.floor(solveTimeSeconds / 60)}m ${solveTimeSeconds % 60}s)`
-                        : `Solved in ${Math.floor(solveTimeSeconds / 60)}m ${solveTimeSeconds % 60}s`}
+                        ? `Timer stopped — Solved Under 20 Minutes! (${Math.floor(solveTimeSeconds / 60)}m ${solveTimeSeconds % 60}s)`
+                        : `Timer stopped — Solved in ${Math.floor(solveTimeSeconds / 60)}m ${solveTimeSeconds % 60}s`}
                     </span>
+                  </div>
+                )}
+
+                {summary.allPassed && summary.mode === 'submit' && githubSync.state !== 'idle' && (
+                  <div className="gh-sync-result" role="status">
+                    <GitBranch size={14} aria-hidden="true" />
+                    {githubSync.state === 'saving' && (
+                      <span>Saving solution to file &amp; pushing to GitHub...</span>
+                    )}
+                    {githubSync.state !== 'saving' && (
+                      <div className="gh-sync-details">
+                        <span>{githubSync.message}</span>
+                        <div className="gh-sync-actions">
+                          {githubSync.githubUrl && (
+                            <a
+                              href={githubSync.githubUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="btn btn-ghost btn-sm"
+                            >
+                              <ExternalLink size={13} aria-hidden="true" />
+                              <span>View on GitHub</span>
+                            </a>
+                          )}
+                          {!githubSync.pushedToGithub && (
+                            <>
+                              <button
+                                type="button"
+                                className="btn btn-ghost btn-sm"
+                                onClick={onOpenGithubSettings}
+                              >
+                                <Settings size={13} aria-hidden="true" />
+                                <span>Configure GitHub Sync</span>
+                              </button>
+                              <button
+                                type="button"
+                                className="btn btn-ghost btn-sm"
+                                onClick={onRetryGithubSave}
+                              >
+                                <span>Retry Push</span>
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    )}
                   </div>
                 )}
 

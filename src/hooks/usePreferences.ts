@@ -10,6 +10,10 @@ export interface UserPreferences {
   language: Language;
   tabMovesFocus: boolean;
   timerMinutes: number; // 10, 15, or 20
+  githubAutoSave: boolean;
+  githubRepo: string;
+  githubBranch: string;
+  githubToken: string;
 }
 
 const STORAGE_KEY = 'under20_preferences_v1';
@@ -20,6 +24,10 @@ const DEFAULT_PREFS: UserPreferences = {
   language: 'javascript',
   tabMovesFocus: false,
   timerMinutes: 20,
+  githubAutoSave: true,
+  githubRepo: '',
+  githubBranch: 'main',
+  githubToken: '',
 };
 
 export function usePreferences() {

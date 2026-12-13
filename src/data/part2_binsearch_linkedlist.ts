@@ -1,6 +1,6 @@
-import type { Problem } from '../types/problem';
+import type { ProblemSeed } from '../types/problem';
 
-export const PART_2_PROBLEMS: Problem[] = [
+export const PART_2_PROBLEMS: ProblemSeed[] = [
   // ==================== 5. BINARY SEARCH (7) ====================
   {
     id: 28,

@@ -9,7 +9,7 @@ describe('Under20 accessible UI & timer workflow', () => {
       'fetch',
       vi.fn().mockResolvedValue({
         ok: true,
-        json: async () => ({ ok: true, python: true }),
+        json: async () => ({ ok: true, python: true, cpp: true }),
       }),
     );
   });
@@ -46,5 +46,65 @@ describe('Under20 accessible UI & timer workflow', () => {
       expect(screen.getByText(/FAILED — 4 of 4 test cases failed/i)).toBeInTheDocument();
     });
     expect(screen.getByText(/Returned undefined/i)).toBeInTheDocument();
+
+    // Switch language to C++20 (g++ Compiler) and verify C++ starter loads
+    const langSelect = screen.getByLabelText('Programming language');
+    fireEvent.change(langSelect, { target: { value: 'cpp' } });
+    expect((langSelect as HTMLSelectElement).value).toBe('cpp');
+    expect(screen.getByText(/coinChange/i)).toBeInTheDocument();
+  });
+
+  it('stops timer with Hurray! and auto-saves solution to GitHub on passing Submit', async () => {
+    const fetchMock = vi.fn(async (url: string) => {
+      if (url === '/api/health') {
+        return {
+          ok: true,
+          json: async () => ({
+            ok: true,
+            python: true,
+            cpp: true,
+            git: { repo: 'Saf369/under20', branch: 'main', hasEnvToken: false },
+          }),
+        };
+      }
+      if (url === '/api/save-solution') {
+        return {
+          ok: true,
+          json: async () => ({
+            savedLocally: true,
+            pushedToGithub: true,
+            method: 'github-api',
+            filePath: 'solutions/arrays-and-hashing/001-contains-duplicate/solution.js',
+            githubUrl:
+              'https://github.com/Saf369/under20/blob/main/solutions/arrays-and-hashing/001-contains-duplicate/solution.js',
+            message: 'Saved locally & pushed to GitHub (Saf369/under20/solutions/arrays-and-hashing/001-contains-duplicate/solution.js)',
+          }),
+        };
+      }
+      return { ok: false, status: 404, json: async () => ({}) };
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    // Pre-populate a valid solution for #1 Contains Duplicate
+    localStorage.setItem(
+      'under20_code_v1_1_javascript',
+      'var containsDuplicate = function(nums) { return new Set(nums).size < nums.length; };',
+    );
+
+    render(<App />);
+    fireEvent.click(screen.getByRole('button', { name: /Start timer/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Submit and check all test cases/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/Hurray! ACCEPTED — All 5 test cases passed!/i)).toBeInTheDocument();
+    });
+    expect(screen.getByText('Paused')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByRole('link', { name: /View on GitHub/i })).toBeInTheDocument();
+    });
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/save-solution',
+      expect.objectContaining({ method: 'POST' }),
+    );
   });
 });

@@ -1,5 +1,5 @@
-import React, { useEffect, useRef } from 'react';
-import { X, Trophy, Trash2 } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { X, Trophy, Trash2, GitBranch, Eye, EyeOff, CheckCircle2 } from 'lucide-react';
 import type { Problem, SolveRecord } from '../types/problem';
 import { NEET_CATEGORIES } from '../data/categories';
 
@@ -205,6 +205,159 @@ export const ProgressModal: React.FC<ProgressModalProps> = ({
               <Trash2 size={14} aria-hidden="true" />
               <span>Reset All Progress</span>
             </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+interface GitHubSyncModalProps {
+  isOpen: boolean;
+  autoSave: boolean;
+  repo: string;
+  branch: string;
+  token: string;
+  detectedRepo: string | null;
+  hasEnvToken: boolean;
+  onUpdate: (patch: {
+    githubAutoSave?: boolean;
+    githubRepo?: string;
+    githubBranch?: string;
+    githubToken?: string;
+  }) => void;
+  onClose: () => void;
+}
+
+export const GitHubSyncModal: React.FC<GitHubSyncModalProps> = ({
+  isOpen,
+  autoSave,
+  repo,
+  branch,
+  token,
+  detectedRepo,
+  hasEnvToken,
+  onUpdate,
+  onClose,
+}) => {
+  const closeBtnRef = useRef<HTMLButtonElement>(null);
+  const [showToken, setShowToken] = useState(false);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const prev = document.activeElement as HTMLElement | null;
+    closeBtnRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      prev?.focus?.();
+    };
+  }, [isOpen, onClose]);
+
+  if (!isOpen) return null;
+
+  return (
+    <div className="modal-backdrop" role="presentation" onClick={onClose}>
+      <div
+        className="modal-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="gh-sync-title"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="drawer-header">
+          <div>
+            <h2 id="gh-sync-title" className="drawer-title">
+              GitHub Solution Auto-Sync
+            </h2>
+            <p className="drawer-subtitle">
+              Automatically saves accepted solutions to <code>solutions/&lt;category&gt;/&lt;id&gt;-&lt;slug&gt;/</code> and pushes to GitHub
+            </p>
+          </div>
+          <button
+            ref={closeBtnRef}
+            type="button"
+            className="btn btn-ghost btn-sm"
+            onClick={onClose}
+            aria-label="Close GitHub sync settings"
+          >
+            <X size={18} aria-hidden="true" />
+          </button>
+        </div>
+
+        <div className="modal-body gh-sync-body">
+          <label className="checkbox-row">
+            <input
+              type="checkbox"
+              checked={autoSave}
+              onChange={(e) => onUpdate({ githubAutoSave: e.target.checked })}
+            />
+            <span>Automatically save &amp; push accepted solutions on Submit</span>
+          </label>
+
+          <div className="form-field">
+            <label htmlFor="gh-repo-input">Target GitHub Repository (owner/repo)</label>
+            <input
+              id="gh-repo-input"
+              type="text"
+              value={repo}
+              onChange={(e) => onUpdate({ githubRepo: e.target.value })}
+              placeholder={detectedRepo || 'Saf369/under20'}
+            />
+          </div>
+
+          <div className="form-field">
+            <label htmlFor="gh-branch-input">Branch</label>
+            <input
+              id="gh-branch-input"
+              type="text"
+              value={branch}
+              onChange={(e) => onUpdate({ githubBranch: e.target.value })}
+              placeholder="main"
+            />
+          </div>
+
+          <div className="form-field">
+            <label htmlFor="gh-token-input">
+              GitHub Personal Access Token (optional if git SSH / credential helper or <code>GITHUB_TOKEN</code> env is set)
+            </label>
+            <div className="token-input-row">
+              <input
+                id="gh-token-input"
+                type={showToken ? 'text' : 'password'}
+                value={token}
+                onChange={(e) => onUpdate({ githubToken: e.target.value })}
+                placeholder="ghp_... or github_pat_..."
+                autoComplete="off"
+              />
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={() => setShowToken((s) => !s)}
+                aria-label={showToken ? 'Hide token' : 'Show token'}
+              >
+                {showToken ? <EyeOff size={15} aria-hidden="true" /> : <Eye size={15} aria-hidden="true" />}
+              </button>
+            </div>
+            <span className="field-hint">
+              Stored locally in your browser and sent only to your local server to call GitHub Contents API (<code>Contents: Read and write</code>).
+            </span>
+          </div>
+
+          <div className="gh-status-box">
+            <GitBranch size={15} aria-hidden="true" />
+            <span>
+              Detected remote: <strong>{detectedRepo || 'None'}</strong>
+              {hasEnvToken && (
+                <>
+                  {' '}&bull;{' '}
+                  <CheckCircle2 size={13} aria-hidden="true" /> <code>GITHUB_TOKEN</code> env active
+                </>
+              )}
+            </span>
           </div>
         </div>
       </div>

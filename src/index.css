@@ -1296,6 +1296,72 @@ kbd {
   justify-content: flex-end;
 }
 
+.btn-gh-active {
+  color: var(--pass-text);
+}
+
+.gh-sync-result {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 0.88em;
+}
+
+.gh-sync-details {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.gh-sync-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.gh-sync-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.token-input-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.token-input-row input {
+  flex: 1;
+}
+
+.field-hint {
+  font-size: 0.8em;
+  color: var(--text-muted);
+}
+
+.gh-status-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: 8px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  font-size: 0.86em;
+}
+
 @media (max-width: 960px) {
   .app-shell {
     height: auto;

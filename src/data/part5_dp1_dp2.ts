@@ -1,6 +1,6 @@
-import type { Problem } from '../types/problem';
+import type { ProblemSeed } from '../types/problem';
 
-export const PART_5_PROBLEMS: Problem[] = [
+export const PART_5_PROBLEMS: ProblemSeed[] = [
   // ==================== 13. 1-D DYNAMIC PROGRAMMING (12) ====================
   {
     id: 99,

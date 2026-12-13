@@ -32,6 +32,7 @@ describe('NeetCode 150 dataset integrity', () => {
       expect(p.recommendedMinutes, `Problem #${p.id} recommendedMinutes`).toBeGreaterThan(0);
       expect(p.starterCode.javascript.trim().length, `Problem #${p.id} JS starter`).toBeGreaterThan(10);
       expect(p.starterCode.python.trim().length, `Problem #${p.id} Py starter`).toBeGreaterThan(10);
+      expect(p.starterCode.cpp.trim().length, `Problem #${p.id} C++ starter`).toBeGreaterThan(10);
       expect(p.testCases.length, `Problem #${p.id} test case count`).toBeGreaterThanOrEqual(4);
 
       const visible = p.testCases.filter((c) => !c.isHidden);

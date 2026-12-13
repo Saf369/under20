@@ -1,6 +1,6 @@
-import type { Problem } from '../types/problem';
+import type { ProblemSeed } from '../types/problem';
 
-export const PART_1_PROBLEMS: Problem[] = [
+export const PART_1_PROBLEMS: ProblemSeed[] = [
   // ==================== 1. ARRAYS & HASHING (9) ====================
   {
     id: 1,

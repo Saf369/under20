@@ -10,6 +10,7 @@ import {
   Type,
   ChevronLeft,
   ChevronRight,
+  GitBranch,
 } from 'lucide-react';
 import { NEET_150_PROBLEMS, PROBLEM_BY_ID } from './data/neet150';
 import type { Language, RunSummary, TestCase } from './types/problem';
@@ -20,9 +21,9 @@ import { executeProblemTests } from './runner/executeTests';
 import { TimerBar } from './components/TimerBar';
 import { ProblemPane } from './components/ProblemPane';
 import { CodeEditorPane } from './components/CodeEditorPane';
-import { DiagnosticsPane } from './components/DiagnosticsPane';
+import { DiagnosticsPane, type GitHubSyncStatus } from './components/DiagnosticsPane';
 import { ProblemDrawer } from './components/ProblemDrawer';
-import { ProgressModal, ShortcutsModal } from './components/Modals';
+import { GitHubSyncModal, ProgressModal, ShortcutsModal } from './components/Modals';
 
 const CURRENT_PROBLEM_KEY = 'under20_current_problem_v1';
 
@@ -54,17 +55,32 @@ export function App() {
   const [isRunning, setIsRunning] = useState(false);
   const [solveTimeSeconds, setSolveTimeSeconds] = useState<number | null>(null);
   const [pythonAvailable, setPythonAvailable] = useState<boolean | null>(null);
+  const [cppAvailable, setCppAvailable] = useState<boolean | null>(null);
+  const [detectedRepo, setDetectedRepo] = useState<string | null>(null);
+  const [hasEnvToken, setHasEnvToken] = useState(false);
+  const [githubSync, setGithubSync] = useState<GitHubSyncStatus>({ state: 'idle' });
 
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [progressOpen, setProgressOpen] = useState(false);
+  const [githubModalOpen, setGithubModalOpen] = useState(false);
 
-  // Check Python runner endpoint availability once
+  // Check Python, C++, & GitHub runner availability once
   useEffect(() => {
     fetch('/api/health')
       .then((r) => r.json())
-      .then((d) => setPythonAvailable(Boolean(d?.python)))
-      .catch(() => setPythonAvailable(false));
+      .then((d) => {
+        setPythonAvailable(Boolean(d?.python));
+        setCppAvailable(Boolean(d?.cpp));
+        if (d?.git) {
+          setDetectedRepo(d.git.repo ?? null);
+          setHasEnvToken(Boolean(d.git.hasEnvToken));
+        }
+      })
+      .catch(() => {
+        setPythonAvailable(false);
+        setCppAvailable(false);
+      });
   }, []);
 
   // Sync saved code when problem or language changes
@@ -77,6 +93,7 @@ export function App() {
     setCode(loadSavedCode(problem.id, prefs.language, problem.starterCode[prefs.language]));
     setSummary(null);
     setSolveTimeSeconds(null);
+    setGithubSync({ state: 'idle' });
   }, [problem, prefs.language]);
 
   const handleCodeChange = useCallback(
@@ -109,6 +126,56 @@ export function App() {
 
   const customCases = customCasesByProblem[problem.id] ?? [];
 
+  const saveSolutionToGithub = useCallback(
+    async (elapsed: number) => {
+      setGithubSync({ state: 'saving' });
+      try {
+        const resp = await fetch('/api/save-solution', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            problemId: problem.id,
+            leetcodeId: problem.leetcodeId,
+            slug: problem.slug,
+            title: problem.title,
+            category: problem.category,
+            difficulty: problem.difficulty,
+            language: prefs.language,
+            code,
+            elapsedSeconds: elapsed,
+            under20: elapsed <= 20 * 60,
+            repo: prefs.githubRepo || undefined,
+            branch: prefs.githubBranch || undefined,
+            token: prefs.githubToken || undefined,
+          }),
+        });
+        const data = (await resp.json()) as {
+          savedLocally: boolean;
+          pushedToGithub: boolean;
+          filePath: string;
+          githubUrl?: string;
+          needsAuth?: boolean;
+          message: string;
+        };
+        setGithubSync({
+          state: data.pushedToGithub ? 'saved' : 'error',
+          pushedToGithub: data.pushedToGithub,
+          filePath: data.filePath,
+          githubUrl: data.githubUrl,
+          needsAuth: data.needsAuth,
+          message: data.message,
+        });
+      } catch (err) {
+        setGithubSync({
+          state: 'error',
+          pushedToGithub: false,
+          message: `Failed to reach GitHub sync server: ${err instanceof Error ? err.message : String(err)}`,
+        });
+      }
+    },
+    [problem, prefs.language, prefs.githubRepo, prefs.githubBranch, prefs.githubToken, code],
+  );
+
   const handleRun = useCallback(
     async (mode: 'sample' | 'submit') => {
       if (isRunning) return;
@@ -116,6 +183,7 @@ export function App() {
         timer.start();
       }
       setIsRunning(true);
+      setGithubSync({ state: 'idle' });
       const cases =
         mode === 'sample'
           ? [...problem.testCases.filter((c) => !c.isHidden), ...customCases]
@@ -131,10 +199,13 @@ export function App() {
         if (res.allPassed) {
           setSolveTimeSeconds(elapsed);
           timer.pause();
+          if (prefs.githubAutoSave) {
+            void saveSolutionToGithub(elapsed);
+          }
         }
       }
     },
-    [isRunning, timer, problem, customCases, code, prefs.language, recordAttempt],
+    [isRunning, timer, problem, customCases, code, prefs.language, prefs.githubAutoSave, recordAttempt, saveSolutionToGithub],
   );
 
   // Global keyboard shortcuts
@@ -272,6 +343,17 @@ export function App() {
         <div className="header-right">
           <button
             type="button"
+            className={`btn btn-ghost btn-sm ${prefs.githubAutoSave ? 'btn-gh-active' : ''}`}
+            onClick={() => setGithubModalOpen(true)}
+            aria-label="Configure GitHub auto-sync settings"
+            title="GitHub Solution Auto-Sync settings"
+          >
+            <GitBranch size={14} aria-hidden="true" />
+            <span className="hide-mobile">GitHub</span>
+          </button>
+
+          <button
+            type="button"
             className="btn btn-ghost btn-sm"
             onClick={() => setProgressOpen(true)}
             aria-label={`Sprint progress: ${solvedCount} of 150 solved, ${under20Count} under 20 minutes`}
@@ -333,6 +415,7 @@ export function App() {
             tabMovesFocus={prefs.tabMovesFocus}
             isRunning={isRunning}
             pythonAvailable={pythonAvailable}
+            cppAvailable={cppAvailable}
             onChangeCode={handleCodeChange}
             onChangeLanguage={(lang: Language) => updatePref('language', lang)}
             onToggleTabMovesFocus={() => updatePref('tabMovesFocus', !prefs.tabMovesFocus)}
@@ -351,6 +434,7 @@ export function App() {
             isRunning={isRunning}
             customCases={customCases}
             solveTimeSeconds={solveTimeSeconds}
+            githubSync={githubSync}
             onAddCustomCase={(tc) =>
               setCustomCasesByProblem((prev) => ({
                 ...prev,
@@ -363,6 +447,8 @@ export function App() {
                 [problem.id]: (prev[problem.id] ?? []).filter((c) => c.id !== id),
               }))
             }
+            onRetryGithubSave={() => void saveSolutionToGithub(solveTimeSeconds ?? timer.elapsedSeconds)}
+            onOpenGithubSettings={() => setGithubModalOpen(true)}
           />
         </div>
       </main>
@@ -386,6 +472,23 @@ export function App() {
         onSelectProblem={handleSelectProblem}
         onClearProgress={clearProgress}
         onClose={() => setProgressOpen(false)}
+      />
+
+      <GitHubSyncModal
+        isOpen={githubModalOpen}
+        autoSave={prefs.githubAutoSave}
+        repo={prefs.githubRepo}
+        branch={prefs.githubBranch}
+        token={prefs.githubToken}
+        detectedRepo={detectedRepo}
+        hasEnvToken={hasEnvToken}
+        onUpdate={(patch) => {
+          if (patch.githubAutoSave !== undefined) updatePref('githubAutoSave', patch.githubAutoSave);
+          if (patch.githubRepo !== undefined) updatePref('githubRepo', patch.githubRepo);
+          if (patch.githubBranch !== undefined) updatePref('githubBranch', patch.githubBranch);
+          if (patch.githubToken !== undefined) updatePref('githubToken', patch.githubToken);
+        }}
+        onClose={() => setGithubModalOpen(false)}
       />
     </div>
   );

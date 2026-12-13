@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import CodeMirror from '@uiw/react-codemirror';
 import { javascript } from '@codemirror/lang-javascript';
 import { python } from '@codemirror/lang-python';
+import { cpp } from '@codemirror/lang-cpp';
 import { oneDark } from '@codemirror/theme-one-dark';
 import { indentWithTab } from '@codemirror/commands';
 import { keymap } from '@codemirror/view';
@@ -16,6 +17,7 @@ interface CodeEditorPaneProps {
   tabMovesFocus: boolean;
   isRunning: boolean;
   pythonAvailable: boolean | null;
+  cppAvailable: boolean | null;
   onChangeCode: (value: string) => void;
   onChangeLanguage: (lang: Language) => void;
   onToggleTabMovesFocus: () => void;
@@ -31,6 +33,7 @@ export const CodeEditorPane: React.FC<CodeEditorPaneProps> = ({
   tabMovesFocus,
   isRunning,
   pythonAvailable,
+  cppAvailable,
   onChangeCode,
   onChangeLanguage,
   onToggleTabMovesFocus,
@@ -39,7 +42,8 @@ export const CodeEditorPane: React.FC<CodeEditorPaneProps> = ({
   onSubmitAll,
 }) => {
   const extensions = useMemo(() => {
-    const langExt = language === 'javascript' ? javascript() : python();
+    const langExt =
+      language === 'javascript' ? javascript() : language === 'python' ? python() : cpp();
     const shortcutExt = keymap.of([
       {
         key: 'Mod-Enter',
@@ -92,6 +96,9 @@ export const CodeEditorPane: React.FC<CodeEditorPaneProps> = ({
             <option value="javascript">JavaScript (In-Browser)</option>
             <option value="python">
               Python 3 {pythonAvailable === false ? '(Server Offline)' : '(Local Runner)'}
+            </option>
+            <option value="cpp">
+              C++20 {cppAvailable === false ? '(g++ Unavailable)' : '(g++ Compiler)'}
             </option>
           </select>
 
@@ -147,6 +154,12 @@ export const CodeEditorPane: React.FC<CodeEditorPaneProps> = ({
       {language === 'python' && pythonAvailable === false && (
         <div className="inline-notice" role="status">
           Python 3 runner endpoint is not reachable. Run with <code>npm run dev</code> for Python execution, or switch to JavaScript for instant in-browser execution.
+        </div>
+      )}
+
+      {language === 'cpp' && cppAvailable === false && (
+        <div className="inline-notice" role="status">
+          C++ compiler (<code>g++</code>) is unavailable or the dev server is offline. Run with <code>npm run dev</code> with <code>g++</code> installed, or switch to JavaScript.
         </div>
       )}
 

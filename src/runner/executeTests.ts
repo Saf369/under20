@@ -2,13 +2,15 @@ import type { Language, Problem, RunSummary, TestCase, TestCaseResult } from '..
 import { compareOutputs, formatInputDisplay, formatValue } from './comparator';
 import { runJavaScriptCases, type RawExecResponse } from './jsRunner';
 
-async function runPythonCases(
+async function runServerCases(
+  endpoint: '/api/run-python' | '/api/run-cpp',
+  langLabel: string,
   code: string,
   problem: Problem,
   cases: TestCase[],
 ): Promise<RawExecResponse> {
   try {
-    const res = await fetch('/api/run-python', {
+    const res = await fetch(endpoint, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -25,14 +27,14 @@ async function runPythonCases(
 
     if (!res.ok) {
       return {
-        compileError: `Python runner unavailable (HTTP ${res.status}). Start the app with \`npm run dev\` or switch to JavaScript.`,
+        compileError: `${langLabel} runner unavailable (HTTP ${res.status}). Start the app with \`npm run dev\` or switch to JavaScript.`,
       };
     }
 
     return (await res.json()) as RawExecResponse;
   } catch (err) {
     return {
-      compileError: `Could not reach Python runner (${err instanceof Error ? err.message : String(err)}). Ensure \`npm run dev\` is running, or switch to JavaScript.`,
+      compileError: `Could not reach ${langLabel} runner (${err instanceof Error ? err.message : String(err)}). Ensure \`npm run dev\` is running, or switch to JavaScript.`,
     };
   }
 }
@@ -47,7 +49,9 @@ export async function executeProblemTests(
   const raw: RawExecResponse =
     language === 'javascript'
       ? await runJavaScriptCases(code, problem, cases)
-      : await runPythonCases(code, problem, cases);
+      : language === 'python'
+        ? await runServerCases('/api/run-python', 'Python 3', code, problem, cases)
+        : await runServerCases('/api/run-cpp', 'C++ (g++)', code, problem, cases);
 
   if (raw.compileError) {
     return {

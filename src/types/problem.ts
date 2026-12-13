@@ -20,7 +20,7 @@ export type NeetCategory =
   | 'Math & Geometry'
   | 'Bit Manipulation';
 
-export type Language = 'javascript' | 'python';
+export type Language = 'javascript' | 'python' | 'cpp';
 
 export type ParamType =
   | 'value'
@@ -97,9 +97,18 @@ export interface Problem {
   starterCode: {
     javascript: string;
     python: string;
+    cpp: string;
   };
   testCases: TestCase[];
 }
+
+export type ProblemSeed = Omit<Problem, 'starterCode'> & {
+  starterCode: {
+    javascript: string;
+    python: string;
+    cpp?: string;
+  };
+};
 
 export interface TestCaseResult {
   caseId: string;

@@ -1,6 +1,6 @@
-import type { Problem } from '../types/problem';
+import type { ProblemSeed } from '../types/problem';
 
-export const PART_3_PROBLEMS: Problem[] = [
+export const PART_3_PROBLEMS: ProblemSeed[] = [
   // ==================== 7. TREES (15) ====================
   {
     id: 46,
